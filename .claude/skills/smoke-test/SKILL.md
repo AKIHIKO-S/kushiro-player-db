@@ -6,7 +6,7 @@ description: 選手マスターDBの動作確認(スモークテスト)。standa
 # smoke-test — 動作確認スモークテスト
 
 このリポジトリにはテストが存在しないため、これが唯一の動作検証手段。
-**App.js / player-db-standalone.html に触れた変更は、必ずこのスキルで全項目 PASS を確認してからコミットする。**
+**src/App.js / player-db-standalone.html に触れた変更は、必ずこのスキルで全項目 PASS を確認してからコミットする。**
 
 ## 実行方法(このコマンドをそのまま使う。スクリプトを書き直さない)
 
@@ -15,6 +15,8 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node .claude/skills/smoke-test/scripts
 ```
 
 - 対象は既定で `player-db-standalone.html`。別ファイルを試すときは第1引数にパスを渡す。
+  CRA ビルド成果物も検証できる: `CI=true npm run build` のあと第1引数に `build/index.html`
+  (CDN 参照がないため書き換えなしで build/ ディレクトリごと配信される)。
 - 出力先は既定で `$TMPDIR/kushiro-smoke`(`--out DIR` で変更可)。**リポジトリ内に出力しないこと。**
 - 実行時間は約30秒。タイムアウトは120秒以上を指定する。
 

@@ -46,13 +46,18 @@ for (const [, tgz, inner, file] of VENDOR) {
     if (r.status !== 0) { console.error(`FATAL: ${tgz} を取得/抽出できません(ネットワーク確認: curl -sS "$HTTPS_PROXY/__agentproxy/status")`); process.exit(1); }
   }
 }
-let html = readFileSync(HTML, "utf8");
+const orig = readFileSync(HTML, "utf8");
+let html = orig;
 for (const [url, , , file] of VENDOR) html = html.replace(url, `./vendor/${file}`);
-if (html === readFileSync(HTML, "utf8") && HTML.endsWith(".html")) console.log("注意: CDN参照が見つからず書き換えなし(対象がstandaloneでない可能性)");
-writeFileSync(join(OUT, "test.html"), html);
+// CDN 参照がある standalone → 書き換えコピーを OUT から配信。
+// CDN 参照がない(CRA の build/index.html 等)→ 元ファイルのディレクトリごと配信。
+const isStandalone = html !== orig;
+let serveDir, pagePath;
+if (isStandalone) { writeFileSync(join(OUT, "test.html"), html); serveDir = OUT; pagePath = "test.html"; }
+else { serveDir = resolve(HTML, ".."); pagePath = HTML.split("/").pop(); console.log(`CDN参照なし → ${serveDir} をそのまま配信して検証`); }
 
 // ── 2. ローカル配信(file:// だと localStorage/ダウンロードが不安定) ──
-const server = spawn("http-server", [OUT, "-p", String(PORT), "-s", "-c-1"], { stdio: "ignore" });
+const server = spawn("http-server", [serveDir, "-p", String(PORT), "-s", "-c-1"], { stdio: "ignore" });
 await new Promise(r => setTimeout(r, 1200));
 
 const consoleErrors = [];
@@ -66,9 +71,9 @@ try {
   page.on("pageerror", e => pageErrors.push(String(e)));
 
   // ── 3. 読み込み(Babelコンパイル完了 = ヘッダ表示を待つ) ──
-  await page.goto(`http://127.0.0.1:${PORT}/test.html`);
+  await page.goto(`http://127.0.0.1:${PORT}/${pagePath}`);
   await page.getByText("選手マスターDB").first().waitFor({ timeout: 20000 });
-  check("読み込み: Babelコンパイル完了・ヘッダ表示", true);
+  check("読み込み: レンダリング完了・ヘッダ表示", true);
 
   // ── 4. 新規登録 + ふりがな自動入力 ──
   await page.getByRole("button", { name: "新規登録" }).click();

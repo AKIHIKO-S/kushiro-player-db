@@ -11,27 +11,29 @@
 - 釧路卓球協会の**選手マスターデータベース**(React 18 / 全編日本語 UI / ブラウザ内保存のみ、サーバーなし)。
 - オーナー(佐藤さん)は**非開発者**。git CLI は使わず、すべて Claude 経由で作業する。
   コミット・PR・報告・質問は**すべて日本語**で行う。
-- オーナーが実際に使う成果物は **`player-db-standalone.html`**(ブラウザで開くだけで動く単一ファイル)。
-  PR を出して終わりにせず、更新した standalone HTML をファイルとして送付するのが納品。
+- 成果物は2系統: **Vercel への自動デプロイ**(push/PR で自動ビルド)と、
+  **`player-db-standalone.html`**(ブラウザで開くだけで動く単一ファイル。オーナーへの手渡し用)。
+  ロジック変更の納品には standalone HTML のファイル送付を含める。
 
 ## 2. ファイルマップと正本ルール
 
 | ファイル | 役割 | 編集可否 |
 |---|---|---|
-| `App.js` | **v2 ロジックの正本(source of truth)** | 可。ここから直す |
-| `player-db-standalone.html` | **v2 の配布物**。App.js と論理コード完全一致が必須 | 可。ただし App.js と**同一コミットで**同期 |
+| `src/App.js` | **v2 ロジックの正本(source of truth)** | 可。ここから直す |
+| `player-db-standalone.html` | **v2 の配布物**。src/App.js と論理コード完全一致が必須 | 可。ただし src/App.js と**同一コミットで**同期 |
 | `player-db.jsx` | 旧 v1。凍結 | **編集禁止**(参照のみ。削除も禁止) |
-| `index.html` `index.js` `package.json` | CRA の足場。**構成が壊れており動かない** | 原則触らない。「修理」も頼まれない限り禁止 |
+| `public/index.html` `src/index.js` | CRA の足場(2026-07 に標準構成へ修理済み) | ほぼ触る理由がない |
+| `package.json` `package-lock.json` | npm 定義。依存追加は §8 で停止 | 原則触らない |
 | `.claude/skills/` | 作業用スキル3本(§9) | 可 |
 
-- ロジック変更は必ず `App.js` → `player-db-standalone.html` の順で両方に入れる。手順と検証は **sync-standalone スキル**に従う。
+- ロジック変更は必ず `src/App.js` → `player-db-standalone.html` の順で両方に入れる。手順と検証は **sync-standalone スキル**に従う。
 - `player-db.jsx` は v2 とスキーマも CSV 列順も異なる旧版。「古いから消す」「v2 に合わせて直す」「v1 の内容(例: FD 辞書の `野田`)を v2 へ同期する」は全部禁止。やりたければ提案だけする。
 
 ## 3. データスキーマ早見表
 
 保存形式: `{ players: [...], _ts: "ISO文字列" }`(キー `kushiro_player_db`、§4 参照)
 
-**player**(生成箇所: `App.js` の `PlayerForm`)
+**player**(生成箇所: `src/App.js` の `PlayerForm`)
 
 | フィールド | 型/値 | 備考 |
 |---|---|---|
@@ -75,7 +77,7 @@
 検証(変更の前後で数が減っていないこと):
 
 ```bash
-grep -c kushiro_player_db App.js player-db-standalone.html   # それぞれ 1 以上
+grep -c kushiro_player_db src/App.js player-db-standalone.html   # それぞれ 1 以上
 ```
 
 ## 5. 作業慣習
@@ -99,11 +101,11 @@ grep -c kushiro_player_db App.js player-db-standalone.html   # それぞれ 1 �
 
 各項目: **失敗 → ルール → 確認方法**。
 
-1. **App.js だけ直して standalone を忘れる(最頻出)**
+1. **src/App.js だけ直して standalone を忘れる(最頻出)**
    → 両ファイルを同一コミットで変更。→ sync-standalone のパリティ検証で `diff` が空。
-2. **`npm start` / `npm install` / `npm run build` で時間を溶かす**
-   → CRA 構成は壊れているので実行しない。動作確認は smoke-test スキル一択。
-   → 「ビルドできないので構成を直しました」は禁止(頼まれたときだけ)。
+2. **ビルドを通さずに push して Vercel デプロイを壊す**
+   → src/App.js に触れたら `CI=true npm run build` を通す(Vercel は CI=true 相当で、警告もエラー扱い)。
+     動作確認そのものは smoke-test スキルで行う(`npm start` の目視確認で済ませない)。
 3. **フォーマッタや「ついでの整形」をかける**
    → 禁止。→ `git diff --stat` で変更行数が意図と一致すること(1行修正が数百行 diff になっていたら失格)。
 4. **`player-db.jsx` を編集・削除・「同期」する**
@@ -114,7 +116,7 @@ grep -c kushiro_player_db App.js player-db-standalone.html   # それぞれ 1 �
    → 取込パーサが文字列一致で壊れるので禁止。ヘッダの正: `選手名,ふりがな,所属,性別,カテゴリ,出場回数,勝,敗,優勝,準優勝,3位,メモ`
    → smoke-test の CSV 項目が PASS すること。
 7. **文字コード事故(Shift-JIS 保存・ソースへの BOM 付与・カンマ「,」と読点「、」の混同)**
-   → すべて UTF-8。ソースは BOM なし。→ `file App.js player-db-standalone.html` が UTF-8 を示す。
+   → すべて UTF-8。ソースは BOM なし。→ `file src/App.js player-db-standalone.html` が UTF-8 を示す。
      一括登録の区切りはカンマ・タブ・「、」の3種対応(仕様)だが、コード内の区切りは半角。
 8. **`id` で重複排除・突合を書く**
    → `id` は乱数で信用不可。重複判定は (name, team)。→ §3 不変条件。
@@ -125,17 +127,18 @@ grep -c kushiro_player_db App.js player-db-standalone.html   # それぞれ 1 �
 10. **npm 依存やビルド工程の追加**
     → standalone は「開くだけで動く」ゼロビルドが絶対条件。ライブラリ追加は §8 で停止。
 11. **FD ふりがな辞書を片方のファイルだけ更新する/読みを推測で入れる**
-    → 辞書は App.js と standalone の両方にある。両方に同じ変更。
+    → 辞書は src/App.js と standalone の両方にある。両方に同じ変更。
       読みが曖昧な姓(例: 東=あずま/ひがし、河野=こうの/かわの)は**推測せず質問**。
 12. **頼まれていないファイルを作る(README・テスト・リファクタ・改名)**
     → 依頼されたものだけ作る。改善案は最終報告で提案として書く。
 
 ## 7. 成果物別・品質ゲート(すべて確認可能な条件)
 
-**コード変更(App.js / standalone に触れたら)**
+**コード変更(src/App.js / standalone に触れたら)**
 - [ ] 両 v2 ファイルに同一変更(sync-standalone のパリティ `diff` が空)
 - [ ] 使用アイコン突合で未定義 0 件(コマンドは sync-standalone スキル内)
-- [ ] `grep -c kushiro_player_db App.js player-db-standalone.html` が変更前と同じ
+- [ ] `grep -c kushiro_player_db src/App.js player-db-standalone.html` が変更前と同じ
+- [ ] `CI=true npm run build` が成功(= Vercel デプロイが通る条件)
 - [ ] smoke-test **13/13 PASS**・コンソールエラー 0・ページ例外 0
 - [ ] `git diff --stat` が意図したファイル・行数のみ
 
@@ -180,7 +183,7 @@ grep -c kushiro_player_db App.js player-db-standalone.html   # それぞれ 1 �
 
 | スキル | 使いどき |
 |---|---|
-| `sync-standalone` | **App.js を1行でも触ったら必ず**。standalone への反映とパリティ機械検証 |
+| `sync-standalone` | **src/App.js を1行でも触ったら必ず**。standalone への反映とパリティ機械検証 |
 | `smoke-test` | **コミット前に必ず**。Chromium 自動操作で13項目検証+スクショ取得 |
 | `release` | 「納品して」「仕上げて」と言われたら。同期→検証→コミット→push→draft PR→ファイル送付を一括 |
 
@@ -194,7 +197,11 @@ grep -c kushiro_player_db App.js player-db-standalone.html   # それぞれ 1 �
 - unpkg CDN は**プロキシで遮断(403)**。smoke-test は registry.npmjs.org 経由で代替済み。TLS 検証の無効化は禁止
 - GitHub 操作(PR 等)は MCP ツールで行う(`gh` CLI はない)
 
+**Vercel デプロイ**
+- GitHub 連携で2プロジェクト(`kushiro-player-db`・`kushiro-player-db-km7e`)が push/PR ごとに自動ビルドする
+- ビルドは `react-scripts build`(CI 相当 = ESLint 警告もエラー扱い)。push 前に `CI=true npm run build` で再現確認する
+- `*.vercel.app` はこのサンドボックスのプロキシから**到達不能**。デプロイ結果は PR の vercel[bot] コメントで確認する
+
 **既知の課題(勝手に直さず、関連作業のついでに提案する)**
 - `player-db.jsx`(v1)の FD 辞書にだけ `"野田":"のだ"` がある(v2 には未収録)
-- CRA 構成の破損(`index.html`/`index.js` がルート直下で `react-scripts` の期待と不一致)
 - 一覧の検索は入力を `toLowerCase()` するが名前側はそのまま比較(英字名のみ影響)
